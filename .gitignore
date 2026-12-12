@@ -1,0 +1,23 @@
+# Maven / Kotlin
+target/
+out/
+
+# IntelliJ IDEA / OpenIDEA
+.idea/
+.openidea/
+*.iml
+*.ipr
+*.iws
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# VS Code
+.vscode/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
