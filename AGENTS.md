@@ -41,10 +41,12 @@ Read and follow [CODE_STYLE.md](CODE_STYLE.md) for Kotlin, imports, Spring struc
 - `src/main/resources/db/migration/V2__seed_time_deposit_data.sql`: one atomic DO block reusing a single `depositId` variable with fresh `nextval` per deposit and arbitrary withdrawals, without sequence resets.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositCalculatorTest.kt`: characterization tests for the existing calculator behavior.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-context and successful Flyway migration verification backed by a PostgreSQL Testcontainer.
-- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: real-server monthly calculation, persistence, retry, concurrency, OpenAPI, and Swagger verification.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: real-server monthly calculation, persistence, sequential retry, OpenAPI, and Swagger verification using only migrated fixtures.
 - `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc contract tests with a mocked service and no PostgreSQL requirement.
-- `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryTest.kt`: SQL due filtering and monetary-precision boundary tests.
-- `src/test/kotlin/org/ikigaidigital/service/TimeDepositServiceIntegrationTest.kt`: transactional rollback verification using the seeded precision-overflow fixture without test-side data or schema mutation.
+- `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryTest.kt`: unit tests for row mapping, SQL parameters, and batch updates with mocked JDBC.
+- `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryIntegrationTest.kt`: real PostgreSQL precision and rejection tests.
+- `src/test/kotlin/org/ikigaidigital/service/TimeDepositServiceTest.kt`: unit tests for deposit assembly and monthly service logic with mocked repositories and calculator.
+- `src/test/kotlin/org/ikigaidigital/service/TimeDepositServiceIntegrationTest.kt`: transactional rollback verification using the seeded future-dated precision-overflow fixture and repository snapshots, without JDBC or test-side mutation.
 - `compose.yaml`: local PostgreSQL service and persistent volume.
 - `pom.xml`: Kotlin, Spring Boot, springdoc, and Maven build configuration.
 - `CODE_STYLE.md`: Kotlin, import, SQL, Spring, test, and verification conventions.

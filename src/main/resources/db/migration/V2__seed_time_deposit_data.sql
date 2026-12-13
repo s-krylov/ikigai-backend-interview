@@ -60,6 +60,6 @@ BEGIN
 
     SELECT nextval(pg_get_serial_sequence('"timeDeposits"', 'id')) INTO depositId;
     INSERT INTO "timeDeposits" (id, "planType", "openedDate", "lastInterestAppliedDate", balance)
-    VALUES (depositId, 'basic', DATE '2024-01-01', DATE '2024-02-01', 999999999999.99);
+    VALUES (depositId, 'basic', DATE '2024-01-01', DATE '2100-01-01', 999999999999.99);
 END;
 $$;

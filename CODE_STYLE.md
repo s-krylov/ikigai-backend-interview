@@ -64,6 +64,7 @@ fun findAll(): List<TimeDeposit> = jdbcTemplate.query(FIND_ALL, rowMapper)
 - Assert literal expected values and complete contracts where practical. Do not reimplement production calculations to generate expectations.
 - Cover values immediately below, at, and above boundaries, nulls, empty collections, retries, rollback, and concurrent updates when applicable.
 - Keep test state independent. Reset database state through named SQL constants and execute cleanup in a deterministic order.
+- Keep unit tests free of Spring contexts and Docker: mock `JdbcTemplate`, repository interfaces, and the calculator when testing mapping, SQL arguments, and service logic. Reserve Testcontainers for schema, migration, locking, and transaction integration behavior.
 - Use existing test tools: JUnit Jupiter, AssertJ, MockMvc, TestRestTemplate, and Testcontainers. Use lightweight slices for controller behavior and real-server tests for end-to-end contracts.
 - Do not use fully qualified assertion or matcher calls. Import the required symbols, including when matching framework methods return nullable values.
 - Avoid real-time and ordering dependence where possible; otherwise accept explicit before/after bounds and keep tests deterministic.
