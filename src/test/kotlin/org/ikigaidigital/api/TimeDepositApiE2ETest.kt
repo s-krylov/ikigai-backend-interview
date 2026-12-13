@@ -11,6 +11,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
@@ -37,11 +38,28 @@ class TimeDepositApiE2ETest {
     }
 
     @Test
-    fun `openapi describes both business endpoints and the optional date`() {
+    fun `returns a concise problem for an invalid balance date`() {
+        val response = putBalances("not-a-date")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.headers.contentType).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON)
+        val problem = objectMapper.readTree(response.body)
+        assertThat(problem.size()).isEqualTo(6)
+        assertThat(problem.path("type").asText()).isEqualTo("about:blank")
+        assertThat(problem.path("title").asText()).isEqualTo("Bad Request")
+        assertThat(problem.path("status").asInt()).isEqualTo(400)
+        assertThat(problem.path("detail").asText()).isEqualTo("Invalid asOfDate. Expected YYYY-MM-DD.")
+        assertThat(problem.path("instance").asText()).isEqualTo("/api/time-deposits/balances")
+        assertThat(problem.path("code").asText()).isEqualTo("INVALID_AS_OF_DATE")
+    }
+
+    @Test
+    fun `openapi describes both business endpoints and their error contracts`() {
         val response = restTemplate.getForEntity("/v3/api-docs", String::class.java)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        val paths = objectMapper.readTree(response.body).path("paths")
+        val document = objectMapper.readTree(response.body)
+        val paths = document.path("paths")
         assertThat(paths.size()).isEqualTo(2)
         assertThat(paths.path("/api/time-deposits").size()).isEqualTo(1)
         assertThat(paths.path("/api/time-deposits").has("get")).isTrue()
@@ -54,6 +72,12 @@ class TimeDepositApiE2ETest {
         assertThat(asOfDate.path("required").asBoolean()).isFalse()
         assertThat(asOfDate.path("schema").path("type").asText()).isEqualTo("string")
         assertThat(asOfDate.path("schema").path("format").asText()).isEqualTo("date")
+
+        val getOperation = paths.path("/api/time-deposits").path("get")
+        assertErrorResponses(getOperation, "500")
+        assertThat(getOperation.path("responses").has("400")).isFalse()
+        assertErrorResponses(paths.path("/api/time-deposits/balances").path("put"), "400", "500")
+        assertThat(document.path("components").path("schemas").has("ProblemDetail")).isTrue()
     }
 
     @Test
@@ -72,6 +96,14 @@ class TimeDepositApiE2ETest {
         HttpEntity.EMPTY,
         String::class.java
     )
+
+    private fun assertErrorResponses(operation: JsonNode, vararg responseCodes: String) {
+        responseCodes.forEach { responseCode ->
+            val errorResponse = operation.path("responses").path(responseCode)
+            val schema = errorResponse.path("content").path("application/problem+json").path("schema")
+            assertThat(schema.path("\$ref").asText()).isEqualTo("#/components/schemas/ProblemDetail")
+        }
+    }
 
     private fun assertMainDeposits(
         response: ResponseEntity<String>,

@@ -17,6 +17,8 @@ Because the protected calculator model uses `Double`, PostgreSQL enforces the su
 
 OpenAPI JSON is available at `/v3/api-docs`; Swagger UI is available at `/swagger-ui.html`. These documentation routes do not count toward the two-business-endpoint limit.
 
+API failures use concise RFC 9457 `ProblemDetail` responses with an additional stable `code` property. The balance-update operation documents 400 for invalid `asOfDate` values; both operations document 500. Every `DataAccessException` returns 500/`INTERNAL_ERROR` without `detail`; unexpected failures also return 500. Responses never expose SQL, internal exception messages, or stack traces. Request failures are logged at `warn`, while database and unexpected failures are logged with their causes at `error`.
+
 ## Code style
 
 Read and follow [CODE_STYLE.md](CODE_STYLE.md) for Kotlin, imports, Spring structure, SQL declarations, tests, and verification. In particular, keep every SQL statement in a named constant and import classes/functions rather than using fully qualified names in executable code. Apply the guide to new code and project-wide cleanups without changing protected calculator behavior.
@@ -27,6 +29,7 @@ Read and follow [CODE_STYLE.md](CODE_STYLE.md) for Kotlin, imports, Spring struc
 - `src/main/kotlin/org/ikigaidigital/TimeDepositCalculator.kt`: interest calculation; protected against changes.
 - `src/main/kotlin/org/ikigaidigital/TimeDepositApplication.kt`: Spring Boot application entry point.
 - `src/main/kotlin/org/ikigaidigital/api/TimeDepositController.kt`: two business REST operations backed by the application service.
+- `src/main/kotlin/org/ikigaidigital/api/ApiExceptionHandler.kt`: concise problem responses, HTTP status mapping, and server-side error logging.
 - `src/main/kotlin/org/ikigaidigital/api/TimeDepositResponse.kt`: API response DTOs and persistence-to-response mapping.
 - `src/main/kotlin/org/ikigaidigital/service/TimeDepositService.kt`: application-service contract and deposit/withdrawal details.
 - `src/main/kotlin/org/ikigaidigital/service/TimeDepositServiceImpl.kt`: transactional monthly calculation with an injected calculator.
@@ -41,8 +44,8 @@ Read and follow [CODE_STYLE.md](CODE_STYLE.md) for Kotlin, imports, Spring struc
 - `src/main/resources/db/migration/V2__seed_time_deposit_data.sql`: one atomic DO block reusing a single `depositId` variable with fresh `nextval` per deposit and arbitrary withdrawals, without sequence resets.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositCalculatorTest.kt`: characterization tests for the existing calculator behavior.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-context and successful Flyway migration verification backed by a PostgreSQL Testcontainer.
-- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: real-server monthly calculation, persistence, sequential retry, OpenAPI, and Swagger verification using only migrated fixtures.
-- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc contract tests with a mocked service and no PostgreSQL requirement.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: real-server monthly calculation, persistence, sequential retry, problem responses, OpenAPI, and Swagger verification using only migrated fixtures.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc success/error contract and logging tests with a mocked service and no PostgreSQL requirement.
 - `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryTest.kt`: unit tests for row mapping, SQL parameters, and batch updates with mocked JDBC.
 - `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryIntegrationTest.kt`: real PostgreSQL precision and rejection tests.
 - `src/test/kotlin/org/ikigaidigital/service/TimeDepositServiceTest.kt`: unit tests for deposit assembly and monthly service logic with mocked repositories and calculator.
