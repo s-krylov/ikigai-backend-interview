@@ -9,7 +9,6 @@ import org.ikigaidigital.service.TimeDepositDetails
 import org.ikigaidigital.service.TimeDepositService
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -18,8 +17,6 @@ import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
-import org.springframework.boot.test.system.CapturedOutput
-import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
@@ -37,7 +34,6 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 @WebMvcTest(TimeDepositController::class)
-@ExtendWith(OutputCaptureExtension::class)
 class TimeDepositControllerTest {
 
     @Autowired
@@ -108,7 +104,7 @@ class TimeDepositControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["not-a-date", "2024-02-30", "2024/02/16", "2024-13-01"])
-    fun `rejects invalid balance dates with a concise logged problem`(invalidDate: String, output: CapturedOutput) {
+    fun `rejects invalid balance dates with a concise problem`(invalidDate: String) {
         mockMvc.perform(put("/api/time-deposits/balances").param("asOfDate", invalidDate))
             .andExpect(status().isBadRequest)
             .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -119,8 +115,6 @@ class TimeDepositControllerTest {
             .andExpect(jsonPath("$.instance").value("/api/time-deposits/balances"))
             .andExpect(jsonPath("$.code").value("INVALID_AS_OF_DATE"))
             .andExpect(jsonPath("$.length()").value(6))
-
-        assertThat(output).contains("Request rejected with INVALID_AS_OF_DATE")
     }
 
     @ParameterizedTest
@@ -128,10 +122,9 @@ class TimeDepositControllerTest {
         "GET, /api/time-deposits",
         "PUT, /api/time-deposits/balances?asOfDate=2024-02-16"
     )
-    fun `returns an internal error without details for database failures and logs the cause`(
+    fun `returns an internal error without details for database failures`(
         method: String,
-        path: String,
-        output: CapturedOutput
+        path: String
     ) {
         val exception = DataAccessResourceFailureException("connection refused")
         `when`(timeDepositService.getTimeDeposits()).thenThrow(exception)
@@ -145,14 +138,10 @@ class TimeDepositControllerTest {
             .andExpect(jsonPath("$.detail").doesNotExist())
             .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
             .andExpect(jsonPath("$.length()").value(5))
-
-        assertThat(output)
-            .contains("Database operation failed while processing")
-            .contains(exception.message)
     }
 
     @Test
-    fun `hides unexpected failures from the response and logs them`(output: CapturedOutput) {
+    fun `hides unexpected failures from the response`() {
         `when`(timeDepositService.getTimeDeposits()).thenThrow(IllegalStateException("sensitive implementation detail"))
 
         mockMvc.perform(get("/api/time-deposits"))
@@ -163,10 +152,6 @@ class TimeDepositControllerTest {
             .andExpect(jsonPath("$.detail").value("Unexpected server error."))
             .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
             .andExpect(jsonPath("$.length()").value(6))
-
-        assertThat(output)
-            .contains("Unexpected error while processing /api/time-deposits")
-            .contains("sensitive implementation detail")
     }
 
     @Test

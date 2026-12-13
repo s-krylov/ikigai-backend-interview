@@ -45,7 +45,7 @@ Read and follow [CODE_STYLE.md](CODE_STYLE.md) for Kotlin, imports, Spring struc
 - `src/test/kotlin/org/ikigaidigital/TimeDepositCalculatorTest.kt`: characterization tests for the existing calculator behavior.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-context and successful Flyway migration verification backed by a PostgreSQL Testcontainer.
 - `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: real-server monthly calculation, persistence, sequential retry, problem responses, OpenAPI, and Swagger verification using only migrated fixtures.
-- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc success/error contract and logging tests with a mocked service and no PostgreSQL requirement.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc success/error contract tests with a mocked service and no PostgreSQL requirement.
 - `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryTest.kt`: unit tests for row mapping, SQL parameters, and batch updates with mocked JDBC.
 - `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryIntegrationTest.kt`: real PostgreSQL precision and rejection tests.
 - `src/test/kotlin/org/ikigaidigital/service/TimeDepositServiceTest.kt`: unit tests for deposit assembly and monthly service logic with mocked repositories and calculator.
