@@ -22,9 +22,8 @@ class TimeDepositApplicationTest {
     fun `context loads and flyway migrates the schema`() {
         val appliedMigrations = flyway.info().applied()
 
-        assertThat(appliedMigrations).hasSize(1)
-        assertThat(appliedMigrations[0].version.version).isEqualTo("1")
-        assertThat(appliedMigrations[0].state).isEqualTo(MigrationState.SUCCESS)
+        assertThat(appliedMigrations).isNotEmpty
+        assertThat(appliedMigrations).allMatch { it.state == MigrationState.SUCCESS }
     }
 
     companion object {

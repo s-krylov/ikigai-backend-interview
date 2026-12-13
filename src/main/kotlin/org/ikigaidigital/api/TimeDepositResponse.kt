@@ -1,6 +1,8 @@
 package org.ikigaidigital.api
 
 import io.swagger.v3.oas.annotations.media.Schema
+import org.ikigaidigital.persistence.Withdrawal
+import org.ikigaidigital.service.TimeDepositDetails
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -21,4 +23,20 @@ data class WithdrawalResponse(
     val timeDepositId: Int,
     val amount: BigDecimal,
     val date: LocalDate
+)
+
+fun TimeDepositDetails.toResponse() = TimeDepositResponse(
+    id = deposit.id,
+    planType = deposit.planType,
+    balance = BigDecimal.valueOf(deposit.balance),
+    openedDate = deposit.openedDate,
+    lastInterestAppliedDate = deposit.lastInterestAppliedDate,
+    withdrawals = withdrawals.map(Withdrawal::toResponse)
+)
+
+fun Withdrawal.toResponse() = WithdrawalResponse(
+    id = id,
+    timeDepositId = timeDepositId,
+    amount = amount,
+    date = date
 )

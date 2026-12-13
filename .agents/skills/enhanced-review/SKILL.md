@@ -1,6 +1,6 @@
 ---
 name: enhanced-review
-description: Perform a rigorous code review with boundary validation, a 100-point quality score, and a mandatory BUILD agent handoff when the score falls below 90
+description: Perform a time-bounded rigorous code review with boundary validation, a 100-point quality score, and a mandatory BUILD agent handoff when the score falls below 90
 type: prompt
 whenToUse: When the user asks for an enhanced code review, boundary-case validation, a numerical code-quality assessment, or a final review before accepting changes
 ---
@@ -17,6 +17,17 @@ Never open, read, quote, analyze, review, or inspect the contents or diffs of th
 - `src/main/kotlin/org/ikigaidigital/TimeDepositCalculator.kt`
 
 Exclude both paths from diffs and file-content searches. Do not use their implementation details as review evidence or score them. Tests may execute these classes indirectly, but the reviewer must treat them as a black box. Their integrity is checked separately by `check-calculator-unchanged`, not by this skill.
+
+## 0. Time and effort budget
+
+- Limit the complete review to **10 minutes of wall-clock time**. Record the start time. Aim for 5 minutes on a small, localized change and use the full budget only for a broad change.
+- Define a narrow scope before reading files. Do not investigate unrelated files, pre-existing issues, alternative implementations, or hypothetical future requirements. Report pre-existing issues only as brief notes when they affect the current change.
+- Prioritize correctness, data integrity, security, and reachable boundary defects over style commentary. Report at most three significant root causes; do not expand minor style observations into separate investigations.
+- Reuse recent applicable parent-reported build, test, and runtime evidence. Do not rerun a full suite merely to confirm it. Run new verification only for a concrete finding that cannot be resolved by inspection.
+- Run at most three new build/test/runtime commands, each with a maximum of 90 seconds. Cancel a command that exceeds its limit, mark the affected check `NOT VERIFIED`, and report the cancellation. Do not leave applications, databases, or other verification processes running.
+- Do not add tools or dependencies, create worktrees or disposable projects, write probe scripts, invoke other subagents, or start IDE/coverage sessions. Do not use exploratory Docker work unless a specific high-severity finding requires it within the command limit.
+- Avoid repeated broad searches and rereading the same files. Once the required evidence is complete, stop reviewing and write the report.
+- By minute 8, stop starting new checks and finalize the report by minute 10. If required evidence is still missing, use `RETURN TO BUILD AGENT`, list the unverified areas, and do not award a score above 89 or claim approval.
 
 ## 1. Establish the review scope
 
@@ -35,10 +46,10 @@ Check every applicable area:
 - **Security:** authorization, input trust, injection, secret exposure, sensitive logging, and unsafe dependencies or defaults.
 - **Maintainability:** clear responsibilities, appropriate abstraction, naming, duplication, coupling, and consistency with existing project idioms.
 - **Performance:** avoidable complexity, excessive allocation, N+1 operations, blocking work, unbounded queries, and large-input behavior.
-- **Tests and verification:** meaningful assertions, coverage of changed behavior and regressions, and execution of the project's relevant standard build and test commands. Do not treat compilation alone as behavioral verification.
+- **Tests and verification:** meaningful assertions and coverage of changed behavior and regressions. Use applicable parent evidence or the smallest relevant standard test command instead of automatically running the full suite. Do not treat compilation alone as behavioral verification.
 - **Documentation:** update comments and documentation that describe behavior changed by this work. Do not request unrelated documentation churn.
 
-Run the relevant tests and builds whenever the environment permits. Report exactly what ran and its result. Mark anything not executed as `NOT VERIFIED`; never present inspection as a successful test run.
+Report exactly which commands were actually run and their results, distinguishing them from parent-reported evidence. Mark anything not executed as `NOT VERIFIED`; never present inspection as a successful test run.
 
 ## 3. Perform explicit boundary validation
 
@@ -101,5 +112,6 @@ Use this response structure:
 4. Boundary-validation results, including `NOT VERIFIED` cases.
 5. Build and test commands actually run and their results.
 6. Score breakdown by category with deductions and arithmetic.
+7. Review scope, elapsed time, and any commands or checks cancelled to enforce the time budget.
 
 If the score is below 90, return the work to the **BUILD agent** through the available orchestrator or handoff channel. If no such channel exists, address the report to `BUILD agent`. The handoff must contain a numbered, actionable list of every correction required to reach at least 90, the associated file paths, and the verification expected after each correction. Do not attempt those corrections as part of this review skill.

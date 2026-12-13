@@ -4,31 +4,51 @@
 
 This repository contains the Kotlin implementation of the Time Deposit kata. The existing calculator behavior is the source of truth and must remain unchanged. The assignment, domain rules, API and persistence requirements, and submission constraints are documented in `README.md`. Project-specific decisions required by the assignment are recorded in `ASSUMPTIONS.md`.
 
-The project uses JDK 17, Kotlin, Maven, Spring Boot, Spring MVC, Spring JDBC, PostgreSQL, Flyway, springdoc OpenAPI, JUnit Jupiter, AssertJ, and Testcontainers. Flyway applies the initial schema migration automatically during application startup.
+The project uses JDK 17, Kotlin, Maven, Spring Boot, Spring MVC, Spring JDBC, PostgreSQL, Flyway, springdoc OpenAPI, JUnit Jupiter, AssertJ, and Testcontainers. Flyway applies schema and seed migrations automatically during application startup.
 
-The API currently returns hardcoded DTO data and does not query the database. It exposes exactly two business operations:
+The API uses PostgreSQL-backed responses and exposes exactly two business operations:
 
-- `GET /api/time-deposits`: retrieve all hardcoded deposits.
-- `PUT /api/time-deposits/balances`: accept an optional ISO `asOfDate` query parameter, defaulting to today, and return the static update response.
+- `GET /api/time-deposits`: retrieve all deposits and their read-only withdrawal history.
+- `PUT /api/time-deposits/balances`: apply interest using an optional ISO `asOfDate` query parameter, defaulting to today, and return the persisted deposits.
+
+Balance updates are transactional and idempotent per deposit/month. SQL selects only null or month-due `lastInterestAppliedDate` rows for locking. The service groups deposits by whole elapsed calendar months, using `openedDate` when no interest was previously applied, invokes the calculator once per month with the requested `asOfDate`, skips zero/negative-month groups, and batch-saves each group. PostgreSQL row locks serialize concurrent updates so retries cannot repeat monthly applications.
+
+Because the protected calculator model uses `Double`, PostgreSQL enforces the supported absolute balance range through `DECIMAL(14,2)`. Out-of-range inserts and updates, including interest-driven overflow, are rejected by the database and roll back the surrounding transaction.
 
 OpenAPI JSON is available at `/v3/api-docs`; Swagger UI is available at `/swagger-ui.html`. These documentation routes do not count toward the two-business-endpoint limit.
+
+## Code style
+
+Read and follow [CODE_STYLE.md](CODE_STYLE.md) for Kotlin, imports, Spring structure, SQL declarations, tests, and verification. In particular, keep every SQL statement in a named constant and import classes/functions rather than using fully qualified names in executable code. Apply the guide to new code and project-wide cleanups without changing protected calculator behavior.
 
 ## Layout
 
 - `src/main/kotlin/org/ikigaidigital/TimeDeposit.kt`: deposit data model; protected against changes.
 - `src/main/kotlin/org/ikigaidigital/TimeDepositCalculator.kt`: interest calculation; protected against changes.
 - `src/main/kotlin/org/ikigaidigital/TimeDepositApplication.kt`: Spring Boot application entry point.
-- `src/main/kotlin/org/ikigaidigital/api/TimeDepositController.kt`: two business REST operations with hardcoded responses.
-- `src/main/kotlin/org/ikigaidigital/api/TimeDepositResponse.kt`: API response DTOs, including nested withdrawals.
+- `src/main/kotlin/org/ikigaidigital/api/TimeDepositController.kt`: two business REST operations backed by the application service.
+- `src/main/kotlin/org/ikigaidigital/api/TimeDepositResponse.kt`: API response DTOs and persistence-to-response mapping.
+- `src/main/kotlin/org/ikigaidigital/service/TimeDepositService.kt`: application-service contract and deposit/withdrawal details.
+- `src/main/kotlin/org/ikigaidigital/service/TimeDepositServiceImpl.kt`: transactional monthly calculation with an injected calculator.
+- `src/main/kotlin/org/ikigaidigital/configuration/TimeDepositConfiguration.kt`: calculator bean configuration.
+- `src/main/kotlin/org/ikigaidigital/persistence/TimeDepositRepository.kt`: deposit repository contract.
+- `src/main/kotlin/org/ikigaidigital/persistence/JdbcTimeDepositRepository.kt`: JdbcTemplate reads, due-row filtering/locking, and batch balance updates.
+- `src/main/kotlin/org/ikigaidigital/persistence/WithdrawalRepository.kt`: read-only withdrawal repository contract.
+- `src/main/kotlin/org/ikigaidigital/persistence/JdbcWithdrawalRepository.kt`: JdbcTemplate read-only withdrawal queries.
+- `src/main/kotlin/org/ikigaidigital/persistence/Withdrawal.kt`: withdrawal persistence/domain model.
 - `src/main/resources/application.yml`: datasource, Flyway, and server configuration with environment-variable overrides.
-- `src/main/resources/db/migration/V1__create_time_deposit_tables.sql`: initial PostgreSQL schema migration.
+- `src/main/resources/db/migration/V1__create_time_deposit_tables.sql`: initial PostgreSQL schema with `BIGSERIAL` IDs and `DECIMAL(14,2)` balance precision.
+- `src/main/resources/db/migration/V2__seed_time_deposit_data.sql`: one atomic DO block reusing a single `depositId` variable with fresh `nextval` per deposit and arbitrary withdrawals, without sequence resets.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositCalculatorTest.kt`: characterization tests for the existing calculator behavior.
-- `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-context and Flyway startup test backed by a PostgreSQL Testcontainer.
-- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: full endpoint, OpenAPI, and Swagger verification through a real HTTP server and PostgreSQL Testcontainer.
-- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc contract tests that do not require PostgreSQL.
+- `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-context and successful Flyway migration verification backed by a PostgreSQL Testcontainer.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: real-server monthly calculation, persistence, retry, concurrency, OpenAPI, and Swagger verification.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc contract tests with a mocked service and no PostgreSQL requirement.
+- `src/test/kotlin/org/ikigaidigital/persistence/TimeDepositRepositoryTest.kt`: SQL due filtering and monetary-precision boundary tests.
+- `src/test/kotlin/org/ikigaidigital/service/TimeDepositServiceIntegrationTest.kt`: transactional rollback verification using the seeded precision-overflow fixture without test-side data or schema mutation.
 - `compose.yaml`: local PostgreSQL service and persistent volume.
 - `pom.xml`: Kotlin, Spring Boot, springdoc, and Maven build configuration.
-- `ASSUMPTIONS.md`: API and implementation assumptions required by the assignment.
+- `CODE_STYLE.md`: Kotlin, import, SQL, Spring, test, and verification conventions.
+- `ASSUMPTIONS.md`: API, persistence, withdrawal, and idempotency assumptions required by the assignment.
 - `.agents/skills/`: model-independent project Agent Skills.
 
 Characterization tests must assert literal expected calculator results and must not reimplement the interest calculation. The protected-file reference and integrity procedure are defined in `.agents/skills/check-calculator-unchanged/SKILL.md`.
@@ -66,19 +86,28 @@ Use the project's existing build and test conventions. Do not add dependencies o
 
 ## Mandatory post-change verification
 
-Classify the final net change set before choosing the workflow. Run the relevant tests before invoking review subagents. These subagents are explicitly authorized and required by the applicable rows below; use separate subagents for each review step.
+Classify the final net change set before choosing the workflow:
 
-Run these additional review subagents on smaller, lower-cost models than the main agent, for example `kimi-2.8`, when model selection is available. Do not select a more capable or more expensive model for these routine gates unless the user explicitly requests it. If a suitable smaller model is unavailable, report that limitation and do not claim that one was used.
+- **Local change:** one package or area of responsibility and at most 200 changed lines.
+- **Large change:** more than 200 changed lines or several packages, but not a repo-wide change.
+- **Repo-wide change:** a cross-cutting refactor across at least three packages, more than 500 changed lines, or an explicitly designated whole-repository change.
+
+Use the broadest applicable category for mixed changes. Whenever the final net change set includes any file under `src/test/**`, run the full test suite with `mvn test`.
+
+`enhanced-review` is required only for large and repo-wide changes. The current agent performs it for large changes; a subagent is used only for repo-wide changes and is explicitly authorized for that case. When a subagent is required, use a smaller, lower-cost model than the main agent, for example `kimi-2.8`, when model selection is available. If a suitable smaller model is unavailable, report that limitation and do not claim that one was used.
+
+`check-calculator-unchanged` is always executed by the current agent, never by a subagent.
 
 | Final net change set | Required workflow |
 | --- | --- |
-| Any production-code change under `src/main/**` | Run relevant tests, then invoke a subagent using `enhanced-review`, then invoke a separate subagent using `check-calculator-unchanged`. |
-| Changes only under `src/test/**` | Run all tests with `mvn test`, then invoke a subagent using `enhanced-review`. Do not invoke `check-calculator-unchanged` as an additional step. |
-| Changes only to documentation, skills, or any other files outside `src/main/**` and `src/test/**` | Perform only the checks appropriate to those files. Do not invoke either additional review subagent. |
+| Local production-code change under `src/main/**` | Run relevant tests, then execute `check-calculator-unchanged` in the current agent. Do not run `enhanced-review` and do not invoke a subagent. |
+| Local test-only change under `src/test/**` | Run all tests with `mvn test`. Do not run `enhanced-review` and do not invoke a subagent. |
+| Large production-code change under `src/main/**` | Run all tests with `mvn test`, execute `enhanced-review` in the current agent, then execute `check-calculator-unchanged` in the current agent. Do not invoke a subagent. |
+| Large test-only change under `src/test/**` | Run all tests with `mvn test`, then execute `enhanced-review` in the current agent. Do not invoke a subagent. |
+| Repo-wide production-code or test change | Run all tests with `mvn test`, invoke the `enhanced-review` subagent, then, when production code changed, execute `check-calculator-unchanged` in the current agent. |
+| Changes only to documentation, skills, or other files outside `src/main/**` and `src/test/**` | Perform only the checks appropriate to those files. Do not invoke an additional review subagent. |
 
-For a mixed change set, the broadest applicable workflow wins: any production-code change selects the production-code workflow; otherwise, any test change selects the test-only workflow. Whenever the final net change set includes any file under `src/test/**`, run the full test suite with `mvn test`, including for mixed change sets.
-
-For production-code changes, preserve the stated order: `enhanced-review` must complete before `check-calculator-unchanged` starts. Follow each skill's scoring, evidence, verdict, and handoff requirements. If either gate rejects the work, send the findings to the agent named by that skill and do not mark the work complete until the required gates pass.
+For production-code changes, preserve the stated order: `enhanced-review`, when applicable, must complete before `check-calculator-unchanged` starts. Follow each skill's scoring, evidence, verdict, and handoff requirements. If either gate rejects the work, send the findings to the agent named by that skill and do not mark the work complete until the required gates pass.
 
 ## Keeping this guide current
 
