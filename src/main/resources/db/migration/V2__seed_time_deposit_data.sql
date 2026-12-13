@@ -1,6 +1,6 @@
 DO $$
 DECLARE
-    depositId BIGINT;
+    depositId INTEGER;
 BEGIN
     SELECT nextval(pg_get_serial_sequence('"timeDeposits"', 'id')) INTO depositId;
     INSERT INTO "timeDeposits" (id, "planType", "openedDate", "lastInterestAppliedDate", balance)

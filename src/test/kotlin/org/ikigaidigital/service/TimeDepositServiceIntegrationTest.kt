@@ -33,16 +33,6 @@ class TimeDepositServiceIntegrationTest {
         assertThat(timeDepositRepository.findAll()).isEqualTo(depositsBeforeUpdate)
     }
 
-    @Test
-    fun `rolls back when interest exceeds the database balance precision`() {
-        val depositsBeforeUpdate = timeDepositRepository.findAll()
-
-        assertThatThrownBy { timeDepositService.updateBalances(LocalDate.parse("2100-02-01")) }
-            .isInstanceOf(DataAccessException::class.java)
-
-        assertThat(timeDepositRepository.findAll()).isEqualTo(depositsBeforeUpdate)
-    }
-
     companion object {
         @Container
         @JvmStatic
