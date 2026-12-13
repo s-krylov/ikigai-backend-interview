@@ -2,21 +2,33 @@
 
 ## Project overview
 
-This repository contains the Kotlin implementation of the Time Deposit kata. The existing calculator behavior is the source of truth and must remain unchanged. The assignment, domain rules, API and persistence requirements, and submission constraints are documented in `README.md`.
+This repository contains the Kotlin implementation of the Time Deposit kata. The existing calculator behavior is the source of truth and must remain unchanged. The assignment, domain rules, API and persistence requirements, and submission constraints are documented in `README.md`. Project-specific decisions required by the assignment are recorded in `ASSUMPTIONS.md`.
 
-The project uses JDK 17, Kotlin, Maven, Spring Boot, Spring JDBC, PostgreSQL, Flyway, JUnit Jupiter, AssertJ, and Testcontainers. Flyway applies the initial schema migration automatically during application startup.
+The project uses JDK 17, Kotlin, Maven, Spring Boot, Spring MVC, Spring JDBC, PostgreSQL, Flyway, springdoc OpenAPI, JUnit Jupiter, AssertJ, and Testcontainers. Flyway applies the initial schema migration automatically during application startup.
+
+The API currently returns hardcoded DTO data and does not query the database. It exposes exactly two business operations:
+
+- `GET /api/time-deposits`: retrieve all hardcoded deposits.
+- `PUT /api/time-deposits/balances`: accept an optional ISO `asOfDate` query parameter, defaulting to today, and return the static update response.
+
+OpenAPI JSON is available at `/v3/api-docs`; Swagger UI is available at `/swagger-ui.html`. These documentation routes do not count toward the two-business-endpoint limit.
 
 ## Layout
 
 - `src/main/kotlin/org/ikigaidigital/TimeDeposit.kt`: deposit data model; protected against changes.
 - `src/main/kotlin/org/ikigaidigital/TimeDepositCalculator.kt`: interest calculation; protected against changes.
 - `src/main/kotlin/org/ikigaidigital/TimeDepositApplication.kt`: Spring Boot application entry point.
+- `src/main/kotlin/org/ikigaidigital/api/TimeDepositController.kt`: two business REST operations with hardcoded responses.
+- `src/main/kotlin/org/ikigaidigital/api/TimeDepositResponse.kt`: API response DTOs, including nested withdrawals.
 - `src/main/resources/application.yml`: datasource, Flyway, and server configuration with environment-variable overrides.
 - `src/main/resources/db/migration/V1__create_time_deposit_tables.sql`: initial PostgreSQL schema migration.
 - `src/test/kotlin/org/ikigaidigital/TimeDepositCalculatorTest.kt`: characterization tests for the existing calculator behavior.
-- `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-startup and Flyway integration test backed by a PostgreSQL Testcontainer.
+- `src/test/kotlin/org/ikigaidigital/TimeDepositApplicationTest.kt`: application-context and Flyway startup test backed by a PostgreSQL Testcontainer.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositApiE2ETest.kt`: full endpoint, OpenAPI, and Swagger verification through a real HTTP server and PostgreSQL Testcontainer.
+- `src/test/kotlin/org/ikigaidigital/api/TimeDepositControllerTest.kt`: lightweight MockMvc contract tests that do not require PostgreSQL.
 - `compose.yaml`: local PostgreSQL service and persistent volume.
-- `pom.xml`: Kotlin, Spring Boot, and Maven build configuration.
+- `pom.xml`: Kotlin, Spring Boot, springdoc, and Maven build configuration.
+- `ASSUMPTIONS.md`: API and implementation assumptions required by the assignment.
 - `.agents/skills/`: model-independent project Agent Skills.
 
 Characterization tests must assert literal expected calculator results and must not reimplement the interest calculation. The protected-file reference and integrity procedure are defined in `.agents/skills/check-calculator-unchanged/SKILL.md`.
@@ -29,7 +41,7 @@ Run the full test suite with a running Docker daemon:
 mvn test
 ```
 
-The integration test starts its own PostgreSQL container; it does not require the Compose service to be running.
+The integration tests start their own PostgreSQL containers; they do not require the Compose service to be running. The controller slice tests do not require Docker.
 
 Run the calculator characterization test separately with:
 
